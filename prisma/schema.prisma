@@ -1,0 +1,220 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  STUDENT
+  LANDLORD
+  FOOD_PROVIDER
+  ADMIN
+}
+
+enum ConversationCategory {
+  BOARDING
+  FOOD_SERVICE
+}
+
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(STUDENT)
+  phone        String?
+  whatsapp     String?
+  avatarUrl    String?
+  isVerified   Boolean   @default(false)
+  otpCode      String?
+  otpExpiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  properties   Property[]
+  mealServices MealService[]
+  reviews      Review[]
+  favorites    Favorite[]
+  participants ConversationParticipant[]
+  sentMessages Message[]
+
+  @@map("users")
+}
+
+model Property {
+  id                     String   @id @default(uuid())
+  title                  String
+  propertyType           String   @default("Single Room") // Single Room, Shared Room, Annex, House, Studio Apartment, Hostel
+  occupancyType          String   @default("Single Person") // Single Person, Shared - Multiple
+  bathroomsCount         Int      @default(1)
+  singleBedroomCount     Int      @default(1)
+  sharedRoomsCount       Int      @default(0)
+  district               String   @default("Colombo")
+  address                String
+  latitude               Float    @default(6.9147)
+  longitude              Float    @default(79.9733)
+  areaName               String   @default("Malabe SLIIT Campus Area")
+  distanceToCampus       String?  @default("450m")
+  distanceToLandmarkText String?  @default("Distance to SLIIT: 450m")
+  landmarks              String[] @default([])
+  tags                   String[] @default([])
+  monthlyRent            Float
+  monthlyRentText        String   @default("LKR 12,000")
+  depositDurationText    String   @default("Deposit: 2 Months")
+  depositUpfront         Float    @default(24000)
+  depositUpfrontText     String   @default("LKR 24,000 upfront")
+  keyMoney               Float?
+  phone                  String?
+  whatsapp               String?
+  rules                  String[] @default([])
+  aboutDescription       String?
+  imageUrls              String[] @default([])
+  rating                 Float    @default(5.0)
+  reviewsCount           Int      @default(0)
+  isPopular              Boolean  @default(true)
+  styleVariant           Int      @default(1)
+
+  landlordId String
+  landlord   User   @relation(fields: [landlordId], references: [id], onDelete: Cascade)
+
+  mealServiceId String?
+  mealService   MealService? @relation(fields: [mealServiceId], references: [id], onDelete: SetNull)
+
+  reviews       Review[]
+  favorites     Favorite[]
+  conversations Conversation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("properties")
+}
+
+model MealService {
+  id                   String   @id @default(uuid())
+  businessName         String
+  providerType         String   @default("Homemade / Individual") // Homemade / Individual, Restaurant / Business
+  serviceableAreas     String[] @default([])
+  address              String
+  phone                String
+  whatsapp             String?
+  notes                String?
+  isBreakfastAvailable Boolean  @default(true)
+  isLunchAvailable     Boolean  @default(true)
+  isDinnerAvailable    Boolean  @default(false)
+  deliveryOption       String   @default("Delivery to Room") // Delivery to Room, Pick-up Only
+
+  chickenEnabled Boolean @default(true)
+  chickenPrice   Float   @default(450)
+  eggEnabled     Boolean @default(true)
+  eggPrice       Float   @default(350)
+  vegEnabled     Boolean @default(true)
+  vegPrice       Float   @default(300)
+  fishEnabled    Boolean @default(false)
+  fishPrice      Float   @default(0)
+
+  priceStartingText String?  @default("From LKR 350")
+  menuSummaryText   String?  @default("Chicken, Fish, Veg Meals")
+  flyerUrls         String[] @default([])
+
+  providerId String
+  provider   User   @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  properties    Property[]
+  conversations Conversation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("meal_services")
+}
+
+model Review {
+  id            String   @id @default(uuid())
+  rating        Float    @default(5.0)
+  reviewText    String
+  realPhotoUrls String[] @default([])
+
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  studentId String
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model Favorite {
+  id String @id @default(uuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, propertyId])
+  @@map("favorites")
+}
+
+model Conversation {
+  id          String               @id @default(uuid())
+  category    ConversationCategory @default(BOARDING)
+  lastMessage String?
+  lastMessageAt DateTime           @default(now())
+
+  propertyId String?
+  property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+
+  mealServiceId String?
+  mealService   MealService? @relation(fields: [mealServiceId], references: [id], onDelete: SetNull)
+
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id             String    @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  unreadCount Int       @default(0)
+  lastReadAt  DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([conversationId, userId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  senderId String
+  sender   User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  text      String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("messages")
+}
+
