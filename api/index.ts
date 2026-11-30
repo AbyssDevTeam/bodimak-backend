@@ -23,7 +23,9 @@ async function bootstrap(): Promise<Express> {
     });
 
     // Global API Prefix
-    app.setGlobalPrefix('api/v1');
+    app.setGlobalPrefix('api/v1', {
+      exclude: ['/', 'health'],
+    });
 
     // Validation
     app.useGlobalPipes(
