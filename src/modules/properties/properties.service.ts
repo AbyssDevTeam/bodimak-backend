@@ -19,12 +19,17 @@ export class PropertiesService {
 
     const where: any = {};
 
+    const andConditions: any[] = [];
+
     if (search) {
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { address: { contains: search, mode: 'insensitive' } },
-        { areaName: { contains: search, mode: 'insensitive' } },
-      ];
+      andConditions.push({
+        OR: [
+          { title: { contains: search, mode: 'insensitive' } },
+          { address: { contains: search, mode: 'insensitive' } },
+          { areaName: { contains: search, mode: 'insensitive' } },
+          { district: { contains: search, mode: 'insensitive' } },
+        ],
+      });
     }
 
     if (district) {
@@ -40,15 +45,40 @@ export class PropertiesService {
     }
 
     if (tag && tag !== 'All') {
-      where.tags = { has: tag };
+      const tagAliases: Record<string, string[]> = {
+        'AC Rooms': ['AC Rooms', 'AC', 'AC Available'],
+        'Wi-Fi': ['Wi-Fi', 'Wi-Fi Available', 'Wi-Fi Included'],
+      };
+      if (tag === 'Within 500m') {
+        andConditions.push({
+          OR: [
+            { distanceToCampus: { contains: 'm', mode: 'insensitive' } },
+            { distanceToLandmarkText: { contains: '500m', mode: 'insensitive' } },
+            { distanceToLandmarkText: { contains: '450m', mode: 'insensitive' } },
+          ],
+        });
+      } else {
+        where.tags = { hasSome: tagAliases[tag] ?? [tag] };
+      }
     }
 
-    if (location && location !== 'All') {
-      where.OR = [
-        ...(where.OR || []),
-        { areaName: { contains: location, mode: 'insensitive' } },
-        { distanceToLandmarkText: { contains: location, mode: 'insensitive' } },
-      ];
+    if (location && location !== 'All' && location !== 'All Areas') {
+      const cleanLocation = location.replace(/^Near\s+/i, '').trim();
+      if (cleanLocation) {
+        andConditions.push({
+          OR: [
+            { areaName: { contains: cleanLocation, mode: 'insensitive' } },
+            { distanceToLandmarkText: { contains: cleanLocation, mode: 'insensitive' } },
+            { address: { contains: cleanLocation, mode: 'insensitive' } },
+            { district: { contains: cleanLocation, mode: 'insensitive' } },
+            { title: { contains: cleanLocation, mode: 'insensitive' } },
+          ],
+        });
+      }
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const [total, properties] = await Promise.all([
